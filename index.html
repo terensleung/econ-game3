@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>經濟太空戰 - 慢速挑戰版</title>
+    <style>
+        :root {
+            --bg-dark: #0b0c10;
+            --primary-cyan: #66fcf1;
+            --secondary-cyan: #45a29e;
+            --text-light: #c5c6c7;
+            --danger-red: #ff4c4c;
+            --success-green: #4caf50;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 500px;
+            height: 100vh;
+            background: linear-gradient(180deg, #0b0c10 0%, #1f2833 100%);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            border: 2px solid var(--secondary-cyan);
+        }
+
+        #stars {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px;
+            background: rgba(31, 40, 51, 0.8);
+            border-bottom: 1px solid var(--primary-cyan);
+            z-index: 10;
+        }
+
+        .mission-box {
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.5);
+            margin: 10px;
+            border-radius: 8px;
+            border-left: 4px solid var(--primary-cyan);
+            z-index: 10;
+        }
+
+        #question-text {
+            font-size: 1.1rem;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+
+        .options-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            font-size: 0.85rem;
+            color: var(--primary-cyan);
+        }
+
+        #battlefield {
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            z-index: 5;
+        }
+
+        .monster {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(102, 252, 241, 0.1);
+            border: 2px solid var(--primary-cyan);
+            border-radius: 50%;
+            font-weight: bold;
+            color: var(--primary-cyan);
+            box-shadow: 0 0 10px var(--primary-cyan);
+            transition: background 0.2s;
+        }
+
+        #player {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2.5rem;
+            filter: drop-shadow(0 0 10px var(--primary-cyan));
+            z-index: 6;
+        }
+
+        .laser {
+            position: absolute;
+            width: 4px;
+            height: 20px;
+            background: var(--primary-cyan);
+            box-shadow: 0 0 15px var(--primary-cyan);
+            border-radius: 2px;
+        }
+
+        .controls {
+            display: flex;
+            padding: 15px;
+            gap: 10px;
+            background: rgba(31, 40, 51, 0.9);
+            z-index: 10;
+        }
+
+        .ctrl-btn {
+            flex: 1;
+            height: 60px;
+            background: rgba(102, 252, 241, 0.1);
+            border: 2px solid var(--primary-cyan);
+            color: var(--primary-cyan);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .shoot-btn {
+            flex: 2;
+            background: rgba(255, 76, 76, 0.1);
+            border-color: var(--danger-red);
+            color: var(--danger-red);
+            font-weight: bold;
+        }
+
+        .ctrl-btn:active { background: var(--primary-cyan); color: #000; }
+        .shoot-btn:active { background: var(--danger-red); color: #fff; }
+
+        #modal {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 100;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .modal-content {
+            background: #1f2833;
+            padding: 25px;
+            border-radius: 15px;
+            border: 2px solid var(--primary-cyan);
+        }
+
+        .btn-action {
+            margin-top: 20px;
+            padding: 15px 40px;
+            background: var(--primary-cyan);
+            color: #0b0c10;
+            border: none;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .shake { animation: shake 0.4s; }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-10px)} 75%{transform:translateX(10px)} }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="stars"></canvas>
+
+    <div id="screen-start" style="position:absolute; top:0; left:0; width:100%; height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; z-index:50; background:rgba(11,12,16,0.95);">
+        <h1 style="color:var(--primary-cyan); margin-bottom:20px;">經濟太空戰</h1>
+        <div style="font-size:5rem;">🚀</div>
+        <p style="margin:20px; text-align:center;">射擊正確字母的怪獸！<br>電腦：[方向鍵] 移動，[空白] 射擊<br>手機：點擊下方按鈕</p>
+        <button class="btn-action" style="width:200px;" onclick="initGame()">進入戰場</button>
+    </div>
+
+    <div class="hud">
+        <div id="hud-hearts">❤️❤️❤️</div>
+        <div id="hud-score">SCORE: 0000</div>
+    </div>
+
+    <div class="mission-box">
+        <div id="question-text">載入中...</div>
+        <div class="options-list" id="options-text"></div>
+    </div>
+
+    <div id="battlefield">
+        <div id="player">🚀</div>
+    </div>
+
+    <div class="controls">
+        <div class="ctrl-btn" id="btn-left">◀</div>
+        <div class="ctrl-btn shoot-btn" id="btn-fire">FIRE</div>
+        <div class="ctrl-btn" id="btn-right">▶</div>
+    </div>
+
+    <div id="modal">
+        <div class="modal-content">
+            <h2 id="modal-title" style="margin-bottom:15px;"></h2>
+            <p id="modal-exp" style="margin-bottom:20px; line-height:1.6;"></p>
+            <button class="btn-action" onclick="closeModal()">繼續任務</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { q: "「稀少性 (Scarcity)」是一個甚麼概念？", options: ["相對概念", "絕對概念", "歷史概念", "金錢概念"], a: 0, exp: "筆記提及：稀少性是一個相對概念，指可用資源不足以滿足所有人的慾望。" },
+        { q: "當稀少性存在，理性的選擇會考慮：", options: ["最低價格", "隨機回報", "最高價值的選項", "過去已花的錢"], a: 2, exp: "筆記指出：如果一個人是理性的，就會選擇最高價值的選項。" },
+        { q: "採用「年齡、性別、資歷」作為競爭標準屬於：", options: ["價格競爭", "非價格競爭", "公平競爭", "沒有競爭"], a: 1, exp: "筆記提及：非價格競爭是採用價格以外因素（如年齡、性別、資歷）作為標準。" },
+        { q: "「經濟物品」與「免費物品」的關鍵區別在於：", options: ["是否有價格", "是否有收費", "生產是否有機會成本", "是否政府提供"], a: 2, exp: "筆記表格顯示：經濟物品生產有機會成本，免費物品則沒有。" },
+        { q: "不收費的物品一定是免費物品嗎？", options: ["是的，因為不收錢", "不是，經濟物品也可能免費提供", "是的，這不涉及成本", "不是，因為數量無限"], a: 1, exp: "筆記強調：不收費的物品 ≠ 免費物品，經濟物品也可能免費向消費者提供。" },
+        { q: "利息是為了提前獲得物品而付出的：", options: ["代價", "行政費", "折舊", "保險"], a: 0, exp: "筆記指出：利息是為了提前獲得物品而付出的代價。" },
+        { q: "對放款人而言，利息是：", options: ["額外開支", "延遲消費的補償", "銀行的手續費", "貸款的利潤"], a: 1, exp: "筆記指出：對放款人來說，利息是延遲消費物品的補償。" },
+        { q: "「機會成本」定義中，必須是所放棄選項中：", options: ["所有項目的總和", "價值最高的一項", "涉及金錢的一項", "最先放棄的一項"], a: 1, exp: "筆記定義：機會成本是在所有被放棄的選項中，價值最高的一項的價值。" },
+        { q: "如果所選選項的價值改變，機會成本會：", options: ["隨之改變", "不會影響", "視乎金錢支出", "大幅下降"], a: 1, exp: "筆記指出：所選擇的選項的價值改變，不會影響機會成本。" },
+        { q: "「政府應該徵收銷售稅」這句話屬於：", options: ["實證性陳述", "規範性陳述", "事實陳述", "中立描述"], a: 1, exp: "筆記提及：規範性陳述涉及價值判斷，常含「應該」、「最好」等詞。" }
+    ];
+
+    let currentQ = 0;
+    let score = 0;
+    let hearts = 3;
+    let shipX = 50; 
+    let isPlaying = false;
+    let monsters = [];
+    let lasers = [];
+    let keys = {};
+    let lastFire = 0;
+
+    const canvas = document.getElementById('stars');
+    const ctx = canvas.getContext('2d');
+    function resizeCanvas() {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+    }
+    window.onresize = resizeCanvas;
+    resizeCanvas();
+
+    const starList = Array.from({length: 60}, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        s: Math.random() * 2
+    }));
+
+    function drawStars() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#FFF";
+        starList.forEach(s => {
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.s, 0, Math.PI*2);
+            ctx.fill();
+            s.y += s.s * 0.3;
+            if(s.y > canvas.height) s.y = 0;
+        });
+        if(isPlaying) requestAnimationFrame(drawStars);
+    }
+
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    const setupMobile = (id, key) => {
+        const el = document.getElementById(id);
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
+        el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+        el.addEventListener('mousedown', () => keys[key] = true);
+        el.addEventListener('mouseup', () => keys[key] = false);
+    };
+    setupMobile('btn-left', 'ArrowLeft');
+    setupMobile('btn-right', 'ArrowRight');
+    document.getElementById('btn-fire').addEventListener('touchstart', (e) => { e.preventDefault(); fireLaser(); });
+    document.getElementById('btn-fire').addEventListener('mousedown', (e) => { fireLaser(); });
+
+    function initGame() {
+        document.getElementById('screen-start').style.display = 'none';
+        isPlaying = true;
+        score = 0;
+        hearts = 3;
+        currentQ = 0;
+        updateHUD();
+        loadQuestion();
+        drawStars();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function loadQuestion() {
+        if(currentQ >= questions.length) {
+            endGame(true);
+            return;
+        }
+        
+        const data = questions[currentQ];
+        document.getElementById('question-text').innerText = data.q;
+        
+        monsters.forEach(m => m.el.remove());
+        monsters = [];
+        lasers.forEach(l => l.el.remove());
+        lasers = [];
+
+        const letters = ['A', 'B', 'C', 'D'];
+        const optionsHTML = data.options.map((opt, i) => `<div>${letters[i]}. ${opt}</div>`).join('');
+        document.getElementById('options-text').innerHTML = optionsHTML;
+
+        letters.forEach((l, i) => {
+            const mEl = document.createElement('div');
+            mEl.className = 'monster';
+            mEl.innerHTML = `<span style="font-size:0.8rem">👾</span><span>${l}</span>`;
+            document.getElementById('battlefield').appendChild(mEl);
+            
+            monsters.push({
+                el: mEl,
+                isCorrect: i === data.a,
+                x: 10 + (i * 20),
+                y: 10 + (Math.random() * 15),
+                vx: (Math.random() - 0.5) * 0.6,
+                vy: (Math.random() - 0.5) * 0.3
+            });
+        });
+    }
+
+    function fireLaser() {
+        if(!isPlaying || Date.now() - lastFire < 250) return;
+        lastFire = Date.now();
+        
+        const lEl = document.createElement('div');
+        lEl.className = 'laser';
+        const field = document.getElementById('battlefield').getBoundingClientRect();
+        const ship = document.getElementById('player').getBoundingClientRect();
+        
+        const lx = ship.left - field.left + ship.width/2;
+        const ly = ship.top - field.top;
+        
+        lEl.style.left = lx + 'px';
+        lEl.style.top = ly + 'px';
+        document.getElementById('battlefield').appendChild(lEl);
+        
+        lasers.push({ el: lEl, x: lx, y: ly });
+    }
+
+    function gameLoop() {
+        if(!isPlaying) return;
+
+        if(keys['ArrowLeft']) shipX -= 1.2;
+        if(keys['ArrowRight']) shipX += 1.2;
+        if(keys['Space']) fireLaser();
+        shipX = Math.max(5, Math.min(95, shipX));
+        document.getElementById('player').style.left = shipX + '%';
+
+        monsters.forEach(m => {
+            m.x += m.vx; m.y += m.vy;
+            if(m.x < 5 || m.x > 85) m.vx *= -1;
+            if(m.y < 5 || m.y > 55) m.vy *= -1;
+            m.el.style.left = m.x + '%';
+            m.el.style.top = m.y + '%';
+        });
+
+        for(let i = lasers.length - 1; i >= 0; i--) {
+            let l = lasers[i];
+            l.y -= 10;
+            l.el.style.top = l.y + 'px';
+
+            if(l.y < -30) {
+                l.el.remove();
+                lasers.splice(i, 1);
+                continue;
+            }
+
+            const lRect = l.el.getBoundingClientRect();
+            for(let j = 0; j < monsters.length; j++) {
+                const m = monsters[j];
+                const mRect = m.el.getBoundingClientRect();
+                if(lRect.left < mRect.right && lRect.right > mRect.left && 
+                   lRect.top < mRect.bottom && lRect.bottom > mRect.top) {
+                    
+                    l.el.remove();
+                    lasers.splice(i, 1);
+                    handleHit(m);
+                    break;
+                }
+            }
+        }
+        requestAnimationFrame(gameLoop);
+    }
+
+    function handleHit(m) {
+        isPlaying = false;
+        if(m.isCorrect) {
+            score += 100;
+            m.el.style.background = 'var(--success-green)';
+            showModal("🎯 命中目標！", questions[currentQ].exp, true);
+        } else {
+            hearts--;
+            m.el.style.background = 'var(--danger-red)';
+            document.getElementById('game-container').classList.add('shake');
+            showModal("💥 飛船受損！", "選錯怪獸了！\n" + questions[currentQ].exp, false);
+        }
+        updateHUD();
+    }
+
+    function showModal(title, exp, isCorrect) {
+        document.getElementById('modal').style.display = 'flex';
+        document.getElementById('modal-title').innerText = title;
+        document.getElementById('modal-title').style.color = isCorrect ? 'var(--primary-cyan)' : 'var(--danger-red)';
+        document.getElementById('modal-exp').innerText = exp;
+    }
+
+    function closeModal() {
+        document.getElementById('modal').style.display = 'none';
+        document.getElementById('game-container').classList.remove('shake');
+        if(hearts <= 0) {
+            endGame(false);
+        } else {
+            currentQ++;
+            isPlaying = true;
+            loadQuestion();
+            requestAnimationFrame(gameLoop);
+        }
+    }
+
+    function updateHUD() {
+        document.getElementById('hud-hearts').innerText = '❤️'.repeat(hearts) + '🖤'.repeat(3-hearts);
+        document.getElementById('hud-score').innerText = `SCORE: ${score.toString().padStart(4, '0')}`;
+    }
+
+    function endGame(win) {
+        isPlaying = false;
+        document.getElementById('screen-start').style.display = 'flex';
+        document.getElementById('screen-start').innerHTML = `
+            <h1 style="color:var(--primary-cyan);">${win ? '🏆 成功守護地球' : '💀 飛船已被擊落'}</h1>
+            <p style="margin:20px;">最終得分: ${score}</p>
+            <button class="btn-action" style="width:200px;" onclick="location.reload()">重新挑戰</button>
+        `;
+    }
+</script>
+</body>
+</html>
